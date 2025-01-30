@@ -112,7 +112,7 @@ private void userBtnHandler(ActionEvent event){
             e.printStackTrace();
         }
     }
-
+@FXML
     private void showAlert(String error, String please_enter_both_username_and_password) {
         throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
     }

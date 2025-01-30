@@ -97,8 +97,8 @@ public class RegisterController {
         alert.showAndWait();
     }
 
-
-private void registerBtnHandler(ActionEvent event) {
+    @FXML
+    private void registerBtnHandler(ActionEvent event) {
         Stage secondaryStage = new Stage();
         Stage primaryStage = (Stage) registerBtn.getScene().getWindow();
         

@@ -37,7 +37,20 @@ import java.sql.Statement;
  * @author ntu-user
  */
 public class DB {
-    private String fileName = "jdbc:sqlite:comp20081.db";
+    // MySQL connection 
+    private static final String DATABASE_NAME = "<mysql_databasename>";
+    private static final String DATABASE_USER = "<username>";
+    private static final String DATABASE_PASSWORD = "<password>";
+    private static final String DATABASE_URL = "jdbc:mysql://lamp-server:3306/" + DATABASE_NAME + "?useSSL=false";
+    
+    private static Connection establishMySQLConnection() throws SQLException {
+        return DriverManager.getConnection(DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD);
+    }
+    
+    private String fileName = "jdbc:sqlite:./comp20081.db";
+    private static Connection establishSQLiteConnection() throws SQLException {
+        return DriverManager.getConnection("jdbc:sqlite:./comp20081.db");
+    }
     private int timeout = 30;
     private String dataBaseName = "COMP20081";
     private String dataBaseTableName = "Users";
@@ -138,45 +151,24 @@ public class DB {
      * @param password of type String
      */
        public void addDataToDB(User user) throws InvalidKeySpecException, ClassNotFoundException {
-        try {
-            Class.forName("org.sqlite.JDBC");
-            connection = DriverManager.getConnection(fileName);
-            connection.setAutoCommit(false);
 
-            // Ensure the username is unique before inserting
-            String checkUserSql = "SELECT COUNT(*) FROM Users WHERE username = ?";
-            try (PreparedStatement checkStmt = connection.prepareStatement(checkUserSql)) {
-                checkStmt.setString(1, user.getUsername());
-                ResultSet rs = checkStmt.executeQuery();
-                if (rs.next() && rs.getInt(1) > 0) {
-                    System.out.println("User already exists: " + user.getUsername());
-                    return;
-                }
-            }
-
-            // Insert user if username is unique
+            // firstly,inside your addDataToDB function delete the whole code inside it and paste this instead
             String sql = "INSERT INTO Users (username, password) VALUES (?, ?)";
-            try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
 
-                pstmt.setString(1, user.getUsername());
-                pstmt.setString(2, generateSecurePassword(user.getPassword())); // Encrypt password
-   
-                pstmt.executeUpdate();
-            }
-            
-            connection.commit();
-            System.out.println("User added successfully: " + user.getUsername());
+        try (Connection mysqlConn = establishMySQLConnection(); Connection sqliteConn = establishSQLiteConnection()) {
+            try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql); PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+                pstmtMySQL.setString(1, user.getUsername());
+                pstmtMySQL.setString(2, generateSecurePassword(user.getPassword()));
+                pstmtMySQL.executeUpdate();
 
-        } catch (SQLException ex) {
-            Logger.getLogger(DB.class.getName()).log(Level.SEVERE, null, ex);
-        } finally {
-            if (connection != null) {
-                try {
-                    connection.close();
-                } catch (SQLException e) {
-                    System.err.println(e.getMessage());
-                }
+               
+                pstmtSQLite.setString(1, user.getUsername());
+                pstmtSQLite.setString(2, generateSecurePassword(user.getPassword()));
+                pstmtSQLite.executeUpdate();
             }
+            System.out.println("User added successfully in both databases: " + user.getUsername());
+        } catch (SQLException | InvalidKeySpecException e) {
+            e.printStackTrace();
         }
     }
     
@@ -219,34 +211,37 @@ public class DB {
      * @return true if the credentials are valid, otherwise false
      */
     public boolean validateUser(String username, String password) throws InvalidKeySpecException, ClassNotFoundException {
-        Boolean flag = false;
-        try {
-            Class.forName("org.sqlite.JDBC");
-            connection = DriverManager.getConnection(fileName);
-            var statement = connection.createStatement();
-            statement.setQueryTimeout(timeout);
-            ResultSet rs = statement.executeQuery("select username, password from " + this.dataBaseTableName);
-            String inPass = generateSecurePassword(password);
-            // Let's iterate through the java ResultSet
-            while (rs.next()) {
-                if (username.equals(rs.getString("username")) && rs.getString("password").equals(inPass)) {
-                    flag = true;
-                    break;
+    Boolean flag = false;
+    String sql = "SELECT password FROM Users WHERE username = ?";
+     try (Connection sqliteConn = establishSQLiteConnection()) {
+            try (PreparedStatement pstmt = sqliteConn.prepareStatement(sql)) {
+                pstmt.setString(1, username);
+                ResultSet rs = pstmt.executeQuery();
+                if (rs.next()) {
+                    String storedPassword = rs.getString("password");
+                    if (storedPassword.equals(generateSecurePassword(password))) {
+                        return flag = true;
+                    }
                 }
             }
-        } catch (SQLException ex) {
-            Logger.getLogger(DB.class.getName()).log(Level.SEVERE, null, ex);
-        } finally {
-            try {
-                if (connection != null) {
-                    connection.close();
-                }
-            } catch (SQLException e) {
-                // connection close failed.
-                System.err.println(e.getMessage());
-            }
+        } catch (SQLException e) {
+            e.printStackTrace();
         }
-
+        
+try (Connection mysqlConn = establishMySQLConnection()) {
+            try (PreparedStatement pstmt = mysqlConn.prepareStatement(sql)) {
+                pstmt.setString(1, username);
+                ResultSet rs = pstmt.executeQuery();
+                if (rs.next()) {
+                    String storedPassword = rs.getString("password");
+                    if (storedPassword.equals(generateSecurePassword(password))) {
+                        return flag = true;
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
         return flag;
     }
 

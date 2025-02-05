@@ -18,10 +18,11 @@ public class User {
     private SimpleStringProperty username;
     private SimpleStringProperty password;
 
-    public User(String username, String password) {
-        this.username = new SimpleStringProperty(username);
-        this.password = new SimpleStringProperty(password);
-    }
+ 
+public User(String username, String password) {
+    this.username = new SimpleStringProperty(username);
+    this.password = new SimpleStringProperty(password);
+}
 
     // Getters
     public String getUsername() { return username.get(); }

@@ -31,6 +31,7 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.UUID;
 
 /**
  *
@@ -171,6 +172,17 @@ public class DB {
             e.printStackTrace();
         }
     }
+       // function to create a session token
+    private String createSessionToken(Connection conn, String username) throws SQLException {
+        String sessionToken = UUID.randomUUID().toString();
+        String updateSql = "UPDATE Users SET sessionToken = ? WHERE username = ?";
+        try (PreparedStatement pstmt = conn.prepareStatement(updateSql)) {
+            pstmt.setString(1, sessionToken);
+            pstmt.setString(2, username);
+            pstmt.executeUpdate();
+        }
+        return sessionToken;
+    }
     
     /**
      * @brief get data from the Database method
@@ -210,17 +222,18 @@ public class DB {
      * @param pass plain password of type String
      * @return true if the credentials are valid, otherwise false
      */
-    public boolean validateUser(String username, String password) throws InvalidKeySpecException, ClassNotFoundException {
-    Boolean flag = false;
-    String sql = "SELECT password FROM Users WHERE username = ?";
-     try (Connection sqliteConn = establishSQLiteConnection()) {
+    public String validateUser(String username, String password) throws InvalidKeySpecException, ClassNotFoundException {
+        String sessionToken = null;
+        String sql = "SELECT password FROM Users WHERE username = ?";
+        
+        try (Connection sqliteConn = getSQLiteConnection()) {
             try (PreparedStatement pstmt = sqliteConn.prepareStatement(sql)) {
                 pstmt.setString(1, username);
                 ResultSet rs = pstmt.executeQuery();
                 if (rs.next()) {
                     String storedPassword = rs.getString("password");
                     if (storedPassword.equals(generateSecurePassword(password))) {
-                        return flag = true;
+                        return createSessionToken(sqliteConn, username);
                     }
                 }
             }
@@ -228,21 +241,21 @@ public class DB {
             e.printStackTrace();
         }
         
-try (Connection mysqlConn = establishMySQLConnection()) {
+        try (Connection mysqlConn = getMySQLConnection()) {
             try (PreparedStatement pstmt = mysqlConn.prepareStatement(sql)) {
                 pstmt.setString(1, username);
                 ResultSet rs = pstmt.executeQuery();
                 if (rs.next()) {
                     String storedPassword = rs.getString("password");
                     if (storedPassword.equals(generateSecurePassword(password))) {
-                        return flag = true;
+                        return createSessionToken(mysqlConn, username);
                     }
                 }
             }
         } catch (SQLException e) {
             e.printStackTrace();
         }
-        return flag;
+        return null;
     }
 
     private String getSaltvalue(int length) {
@@ -295,6 +308,147 @@ try (Connection mysqlConn = establishMySQLConnection()) {
         System.out.println(message);
 
     }
+    // function to delete users account
+    public void deleteAccount(String sessionToken) {
+        String sql = "DELETE FROM Users WHERE sessionToken = ?";
+
+        try (Connection mysqlConn = getMySQLConnection(); Connection sqliteConn = getSQLiteConnection()) {
+            try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
+                 PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+
+                pstmtMySQL.setString(1, sessionToken);
+                pstmtMySQL.executeUpdate();
+
+                pstmtSQLite.setString(1, sessionToken);
+                pstmtSQLite.executeUpdate();
+            }
+            System.out.println("User account deleted successfully.");
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        // function to get the users details
+        public User getAccountDetails(String sessionToken) {
+    String sql = "SELECT username FROM Users WHERE sessionToken = ?";
+    User user = null;
+
+    try (Connection conn = getMySQLConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        pstmt.setString(1, sessionToken);
+        ResultSet rs = pstmt.executeQuery();
+
+        if (rs.next()) {
+            String username = rs.getString("username");
+
+            user = new User(username);
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    return user;
+}
+
+
+
+
+// function to search the database if the same username exists or not
+public boolean doesUsernameExists(String newUsername, String sessionToken) {
+    String sql = "SELECT COUNT(*) FROM Users WHERE username = ? AND sessionToken <> ?";
+
+    try (Connection mysqlConn = getMySQLConnection(); 
+         Connection sqliteConn = getSQLiteConnection()) {
+
+        // Check in MySQL
+        try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql)) {
+            pstmtMySQL.setString(1, newUsername);
+            pstmtMySQL.setString(2, sessionToken);
+            ResultSet rsMySQL = pstmtMySQL.executeQuery();
+            if (rsMySQL.next() && rsMySQL.getInt(1) > 0) {
+                System.out.println("Username exists in MySQL.");
+                return true;
+            }
+        }
+
+        // Check in SQLite
+        try (PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+            pstmtSQLite.setString(1, newUsername);
+            pstmtSQLite.setString(2, sessionToken);
+            ResultSet rsSQLite = pstmtSQLite.executeQuery();
+            if (rsSQLite.next() && rsSQLite.getInt(1) > 0) {
+                System.out.println("Username exists in SQLite.");
+                return true;
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    return false;
+}
+
+
+
+
+
+// function to update the acount
+public void updateUserDetails(String sessionToken, String newUsername, String newPassword) throws InvalidKeySpecException {
+    // Check if the username already exists in the database (excluding the current user)
+    if (doesUsernameExists(newUsername, sessionToken)) {
+        System.out.println("Username already exists. Please choose a different one.");
+        return;
+    }
+
+    // Construct SQL query
+    String sql = "UPDATE Users SET username = ?" +
+                 (newPassword.isEmpty() ? "" : ", password = ?") + 
+                 " WHERE sessionToken = ?";
+
+    try (Connection mysqlConn = getMySQLConnection(); Connection sqliteConn = getSQLiteConnection()) {
+        try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
+             PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+
+                pstmtMySQL.setString(1, newUsername);
+            if (!newPassword.isEmpty()) {
+                pstmtMySQL.setString(2, generateSecurePassword(newPassword));
+                pstmtMySQL.setString(4, sessionToken);
+            } else {
+                pstmtMySQL.setString(3, sessionToken);
+            }
+            int mysqlRows = pstmtMySQL.executeUpdate();
+
+
+            pstmtSQLite.setString(1, newUsername);
+            if (!newPassword.isEmpty()) {
+                pstmtSQLite.setString(2, generateSecurePassword(newPassword));
+                pstmtSQLite.setString(4, sessionToken);
+            } else {
+                pstmtSQLite.setString(3, sessionToken);
+            }
+            int sqliteRows = pstmtSQLite.executeUpdate();
+            // Confirm if the update was successful
+            if (mysqlRows > 0 || sqliteRows > 0) {
+                System.out.println("User account updated successfully.");
+            } else {
+                System.out.println("Update failed. No rows were affected.");
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+}
+
+    private Connection getSQLiteConnection() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    private Connection getMySQLConnection() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    void logOutUserFunctionality(String sessionToken) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+    }
 
 //    public static void main(String[] args) throws InvalidKeySpecException {
 //        DB myObj = new DB();
@@ -324,4 +478,24 @@ try (Connection mysqlConn = establishMySQLConnection()) {
 //            }
 //        }
 //    }
+
+    private Connection getMySQLConnection() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    
+
+    private Connection getSQLiteConnection() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+}
+
+    void deleteAccount(String sessionToken) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+}
+
+    void deleteAccount(String sessionToken) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+} 
+
+    void logOutUserFunctionality(String sessionToken) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
 }

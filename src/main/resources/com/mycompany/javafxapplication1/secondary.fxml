@@ -39,7 +39,10 @@
         </rowConstraints>
          <children>
               <Button fx:id="secondaryButton" onAction="#switchToPrimary" text="Return to Login" GridPane.columnIndex="1" />
-            <Button fx:id="refreshBtn" mnemonicParsing="false" onAction="#RefreshBtnHandler" text="Refresh" />
+              <Button fx:id="refreshBtn" mnemonicParsing="false" onAction="#RefreshBtnHandler" text="Refresh" GridPane.columnIndex="2" />
+              <Button fx:id="deleteBtn" mnemonicParsing="false" onAction="#deleteAccountBtnHandler" text="Delete"  GridPane.columnIndex="3"/>
+              <Button fx:id="logout" mnemonicParsing="false" onAction="#logoutBtnHandler" text="Log Out" GridPane.columnIndex="4" />
+              <Button fx:id="updateBtn"mnemonicParsing="false" onAction="#updateUserAccountBtnHandler" text="Update" GridPane.columnIndex="5"/>
          </children>
       </GridPane>
     </children>

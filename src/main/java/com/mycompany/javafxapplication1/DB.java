@@ -92,6 +92,7 @@ public class DB {
        return UUID.randomUUID().toString(); // Generates a unique session token
     }
     /**
+     * @throws java.lang.ClassNotFoundException
      * @brief create a new table
      * @param tableName name of type String
      */
@@ -154,12 +155,11 @@ public class DB {
         }
     }
 
+   
     /**
-     * @brief add data to the database method
-     * @param user name of type String
-     * @param password of type String
-     */
-    /**
+     * @param user
+     * @throws java.security.spec.InvalidKeySpecException
+     * @throws java.lang.ClassNotFoundException
      * @brief get data from the Database method
      * @retunr results as ResultSet
      */
@@ -225,10 +225,10 @@ String sql = "INSERT INTO Users (username, password,sessionToken) VALUES (?, ?, 
         }
         return result;
     }
-public void logoutUserFunctionality(String sessionToken) {
+public void logOutUserFunctionality(String sessionToken) {
         String sql = "UPDATE Users SET sessionToken = NULL WHERE sessionToken = ?";
 
-        try (Connection mysqlConn = getMySQLConnection(); Connection sqliteConn = getSQLiteConnection()) {
+        try (Connection mysqlConn = establishMySQLConnection(); Connection sqliteConn = establishSQLiteConnection()) {
             try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
                  PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
 
@@ -243,12 +243,7 @@ public void logoutUserFunctionality(String sessionToken) {
             e.printStackTrace();
         }
     }
-    /**
-     * @brief decode password method
-     * @param user name as type String
-     * @param pass plain password of type String
-     * @return true if the credentials are valid, otherwise false
-     */
+    
      
     public String validateUser(String username, String password) throws InvalidKeySpecException, ClassNotFoundException {
         String sessionToken = null;
@@ -342,7 +337,7 @@ public void logoutUserFunctionality(String sessionToken) {
     public void deleteAccount(String sessionToken) {
         String sql = "DELETE FROM Users WHERE sessionToken = ?";
 
-        try (Connection mysqlConn = getMySQLConnection(); Connection sqliteConn = getSQLiteConnection()) {
+        try (Connection mysqlConn = establishMySQLConnection(); Connection sqliteConn = establishSQLiteConnection()) {
             try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
                  PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
 
@@ -359,11 +354,17 @@ public void logoutUserFunctionality(String sessionToken) {
     }
     
     // function to get the users details
-public User getAccountDetails(String sessionToken) {
+
+    /**
+     *
+     * @param sessionToken
+     * @return
+     */
+public User AccountDetails(String sessionToken) {
     String sql = "SELECT username FROM Users WHERE sessionToken = ?";
     User user = null;
 
-    try (Connection conn = getMySQLConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+    try (Connection conn = establishMySQLConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
         pstmt.setString(1, sessionToken);
         ResultSet rs = pstmt.executeQuery();
 
@@ -386,8 +387,8 @@ public User getAccountDetails(String sessionToken) {
 public boolean doesUsernameExists(String newUsername, String sessionToken) {
     String sql = "SELECT COUNT(*) FROM Users WHERE username = ? AND sessionToken <> ?";
 
-    try (Connection mysqlConn = getMySQLConnection(); 
-         Connection sqliteConn = getSQLiteConnection()) {
+    try (Connection mysqlConn = establishMySQLConnection(); 
+         Connection sqliteConn = establishSQLiteConnection()) {
 
         // Check in MySQL
         try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql)) {
@@ -422,7 +423,7 @@ public boolean doesUsernameExists(String newUsername, String sessionToken) {
 
 
 // function to update the acount
-public void updateUserDetails(String sessionToken, String newUsername, String newPassword) throws InvalidKeySpecException {
+public void updateAccountDetails(String sessionToken, String newUsername, String newPassword) throws InvalidKeySpecException {
     // Check if the username already exists in the database (excluding the current user)
     if (doesUsernameExists(newUsername, sessionToken)) {
         System.out.println("Username already exists. Please choose a different one.");
@@ -434,7 +435,7 @@ public void updateUserDetails(String sessionToken, String newUsername, String ne
                  (newPassword.isEmpty() ? "" : ", password = ?") + 
                  " WHERE sessionToken = ?";
 
-    try (Connection mysqlConn = getMySQLConnection(); Connection sqliteConn = getSQLiteConnection()) {
+    try (Connection mysqlConn = establishMySQLConnection(); Connection sqliteConn = establishSQLiteConnection()) {
         try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
              PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
 
@@ -467,35 +468,7 @@ public void updateUserDetails(String sessionToken, String newUsername, String ne
         e.printStackTrace();
     }
 }
-    
-    private Connection getSQLiteConnection() {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    private Connection getMySQLConnection() {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    void logOutUserFunctionality(String sessionToken) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    void updateUserDetails(String sessionToken, String newUsername, String newPassword) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    void updateUserDetails(String sessionToken, String newUsername, String newPassword) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    void updateUserDetails(String sessionToken, String newUsername, String newPassword) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-
-    void updateUserDetails(String sessionToken, String newUsername, String newPassword) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    }
-    }
+ 
 
 //    public static void main(String[] args) throws InvalidKeySpecException {
 //        DB myObj = new DB();
@@ -525,22 +498,4 @@ public void updateUserDetails(String sessionToken, String newUsername, String ne
 //            }
 //        }
 //    }
-  //  private Connection getMySQLConnection() {
-       // throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-    
-
- //   private Connection getSQLiteConnection() {
-   //     throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-//}
-
-  //  void deleteAccount(String sessionToken) {
- //       throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-//}
-
-  //  void deleteAccount(String sessionToken) {
-    //    throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-//} 
-
-  //  void logOutUserFunctionality(String sessionToken) {
-    //    throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
-  //  }}
+}

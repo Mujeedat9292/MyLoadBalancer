@@ -18,7 +18,7 @@ import java.security.spec.InvalidKeySpecException;
  *
  * @author ntu-user
  */
-public class UpdateAccountController {
+public class UpdateUserAccountController {
     private String sessionToken;
     private DB db = new DB();
 
@@ -39,14 +39,14 @@ public class UpdateAccountController {
         this.sessionToken = sessionToken;
 
         // Fetch user details and populate fields
-        User user = db.getAccountDetails(sessionToken);
+        User user = db.AccountDetails(sessionToken);
         if (user != null) {
             usernameField.setText(user.getUsername());
         }
     }
 
     @FXML
-    private void updateUserAccount() {
+    private void updateAccountDetails() throws InvalidKeySpecException {
         String newUsername = usernameField.getText();
         String newPassword = passwordField.getText();
 
@@ -55,20 +55,14 @@ public class UpdateAccountController {
             return;
         }
 
-        try {
-            // Check if username already exists before updating
-            if (db.doesUsernameExists(newUsername, sessionToken)) {
-                showAlert("Error", "Username already exists! Please choose a different one.");
-                return;
-            }
-
-            db.updateUserDetails(sessionToken, newUsername, newPassword);
-            showAlert("Success", "Account updated successfully.");
-            closeWindow();
-        } catch (InvalidKeySpecException e) {
-            e.printStackTrace();
-            showAlert("Error", "An error occurred while updating the account.");
+        // Check if username already exists before updating
+        if (db.doesUsernameExists(newUsername, sessionToken)) {
+            showAlert("Error", "Username already exists! Please choose a different one.");
+            return;
         }
+        db.updateAccountDetails(sessionToken, newUsername, newPassword);
+        showAlert("Success", "Account updated successfully.");
+        closeWindow();
     }
 
     @FXML

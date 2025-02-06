@@ -22,7 +22,7 @@ public class PrimaryController {
     private Button registerBtn;
 
     @FXML
-    private TextField usernameField;
+    private TextField userTextField;
 
     @FXML
     private PasswordField passPasswordField;
@@ -58,52 +58,36 @@ public class PrimaryController {
 
         Optional<ButtonType> result = alert.showAndWait();
     }
-
-    @FXML
-    private void switchToSecondary() {
-        Stage secondaryStage = new Stage();
-        Stage primaryStage = (Stage) registerBtn.getScene().getWindow();
-        try {
-            DB myObj = new DB();
-            String[] credentials = {usernameField.getText(), passPasswordField.getText()};
-            if(myObj.validateUser(usernameField.getText(), passPasswordField.getText())){
-                FXMLLoader loader = new FXMLLoader();
-                loader.setLocation(getClass().getResource("secondary.fxml"));
-                Parent root = loader.load();
-                Scene scene = new Scene(root, 640, 480);
-                secondaryStage.setScene(scene);
-                SecondaryController controller = loader.getController();
-                controller.initialise(credentials);
-                secondaryStage.setTitle("Show Users");
-                String msg="some data sent from Primary Controller";
-                secondaryStage.setUserData(msg);
-                secondaryStage.show();
-                primaryStage.close();
-            }
-            else{
-                dialogue("Invalid User Name / Password","Please try again!");
-            }
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }      
+    
+@FXML
+    private void showAlert(String title, String message) {
+        Alert alert = new Alert(AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
+    
     @FXML
-private void userBtnHandler(ActionEvent event){
-        String username = usernameField.getText().trim();
+private void SigninBtnHandler(ActionEvent event){
+        String username = userTextField.getText().trim();
         String password = passPasswordField.getText().trim();
         
         if (username.isEmpty() || password.isEmpty()) {
-                    showAlert("Error", "Please enter both username and password.");
+            showAlert("Error", "Please enter both username and password.");
             return;
         }
 
         DB db = new DB();
     
         try {
-            if (db.validateUser(username, password)) {
-                // User is validated, switch to secondary scene
-                switchToSecondary();
+            String sessionToken = db.validateUser(username, password); // Now returns a session token
+
+            if (sessionToken != null) {
+                // Store session token (e.g., in memory, file, or session manager)
+                System.out.println("Login Successful. Session Token: " + sessionToken);
+
+                // Redirect to the secondary scene
+                switchToSecondary(sessionToken);
             } else {
                 dialogue("Invalid Username / Password", "Please try again!");
             }
@@ -112,9 +96,33 @@ private void userBtnHandler(ActionEvent event){
             e.printStackTrace();
         }
     }
-@FXML
-    private void showAlert(String error, String please_enter_both_username_and_password) {
-        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+ @FXML
+    private void switchToSecondary(String sessionToken) {
+        Stage secondaryStage = new Stage();
+        Stage primaryStage = (Stage) registerBtn.getScene().getWindow();
+        try {
+            DB db = new DB();
+
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("secondary.fxml"));
+            Parent root = loader.load();
+
+            // ✅ Get the correct controller instance
+            SecondaryController controller = loader.getController();
+
+            if (controller != null) {
+                controller.setSessionToken(sessionToken);
+            } else {
+                System.out.println("❌ Error: SecondaryController instance is null!");
+            }
+
+            Scene scene = new Scene(root, 1000, 500);
+            secondaryStage.setScene(scene);
+            secondaryStage.setTitle("User Dashboard");
+            secondaryStage.show();
+            primaryStage.close();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
     }
 

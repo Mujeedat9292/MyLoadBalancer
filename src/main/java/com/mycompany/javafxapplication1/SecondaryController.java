@@ -24,7 +24,6 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.stage.Stage;
 
 
-
 public class SecondaryController {
     
     @FXML
@@ -53,6 +52,7 @@ public class SecondaryController {
    
     @FXML
     private  String sessionToken;
+    
     
           public void setSessionToken(String sessionToken) {
           this.sessionToken = sessionToken;
@@ -91,7 +91,7 @@ public class SecondaryController {
     @FXML
     private void switchToPrimary(){
         Stage secondaryStage = new Stage();
-        Stage primaryStage = (Stage) logoutBtn.getScene().getWindow();
+        Stage primaryStage = (Stage) logoutBtn.getScene().getWindow();  
         try {
             
         
@@ -108,7 +108,26 @@ public class SecondaryController {
             e.printStackTrace();
         }
     }
-        
+    
+    @FXML
+    private void logoutBtnHandler(){
+    if (sessionToken != null) {
+        DB db = new DB();
+        db.logOutUserFunctionality(sessionToken);  // Invalidate the session token in DB
+        sessionToken = null;  // Clear the local session token
+
+        // Redirect to login screen
+        Stage secondaryStage = new Stage();
+        Stage primaryStage = (Stage) logoutBtn.getScene().getWindow();
+
+        try {
+            switchToPrimary();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }  
+     }
+    }
+    
     @FXML
     private void deleteAccountBtnHandler() {
     if (sessionToken != null) {
@@ -154,24 +173,7 @@ public class SecondaryController {
         }
     }
 }
-    @FXML
-    private void logoutBtnHandler() {
-    if (sessionToken != null) {
-        DB db = new DB();
-        db.logOutUserFunctionality(sessionToken);  // Invalidate the session token in DB
-        sessionToken = null;  // Clear the local session token
-
-        // Redirect to login screen
-        Stage secondaryStage = new Stage();
-        Stage primaryStage = (Stage) logoutBtn.getScene().getWindow();
-
-        try {
-            switchToPrimary();
-        } catch (Exception e) {
-            e.printStackTrace();
-        }  
-     }
-    }
+    
     @FXML
 private void updateUserAccountBtnHandler() {
   try {

@@ -142,9 +142,12 @@ public class RegisterController {
                 showAlert("Error", "Username already taken. Please choose another.");
                 return;
             }
+            
+            // Generate session token when registering
+            String sessionToken = db.generateSessionToken();
 
             // Create new user object
-            User newUser = new User(username, password);
+            User newUser = new User(username, password,sessionToken);
 
             // Add user to the database
             db.addDataToDB(newUser);

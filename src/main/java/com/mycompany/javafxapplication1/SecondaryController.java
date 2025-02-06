@@ -50,9 +50,10 @@ public class SecondaryController {
     
     @FXML
     private TextField customTextField;
-    
+   
+    @FXML
     private  String sessionToken;
-          
+    
           public void setSessionToken(String sessionToken) {
           this.sessionToken = sessionToken;
           System.out.println("Session Token set: " + sessionToken);
@@ -60,6 +61,7 @@ public class SecondaryController {
           public String getSessionToken() {
     return this.sessionToken;
     }
+          
           public void initialise(String[] credentials) {
         userTextField.setText(credentials[0]);
         DB myObj = new DB();

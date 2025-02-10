@@ -21,8 +21,12 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.collections.ObservableList;
+import javafx.fxml.FXML;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.stage.Stage;
-
 
 public class SecondaryController {
     
@@ -53,6 +57,25 @@ public class SecondaryController {
     @FXML
     private  String sessionToken;
     
+    @FXML
+    private TableView<FileData> fileTableView;
+    
+    @FXML
+    private TableColumn<FileData, Integer> idColumn;
+
+    @FXML
+    private TableColumn<FileData, String> fileNameColumn;
+
+    @FXML
+    private TableColumn<FileData, String> creationDateColumn;
+ 
+    @FXML
+    private Button viewFilesButton;
+
+    @FXML
+    private Button fileOperationsButton;
+
+    
     
           public void setSessionToken(String sessionToken) {
           this.sessionToken = sessionToken;
@@ -79,6 +102,23 @@ public class SecondaryController {
         dataTableView.getColumns().addAll(user, pass);
         } catch (ClassNotFoundException ex) {
             Logger.getLogger(SecondaryController.class.getName()).log(Level.SEVERE, null, ex);
+        }
+    }
+           private void openFileContentPage(FileData fileData) {
+        try {
+            FXMLLoader loader = new FXMLLoader(getClass().getResource("fileContent.fxml"));
+            Parent root = loader.load();
+
+            FileContentController controller = loader.getController();
+            controller.setFileData(fileData);
+
+            Stage stage = new Stage();
+            stage.setScene(new Scene(root));
+            stage.setTitle(fileData.getFileName());
+            stage.show();
+        } catch (IOException e) {
+            showAlert("Error", "Failed to load the file content page.");
+            e.printStackTrace();
         }
     }
     
@@ -108,6 +148,31 @@ public class SecondaryController {
             e.printStackTrace();
         }
     }
+    
+    private void initializeFileTable() {
+        idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
+        fileNameColumn.setCellValueFactory(new PropertyValueFactory<>("fileName"));
+        creationDateColumn.setCellValueFactory(new PropertyValueFactory<>("creationDate"));
+
+        fileTableView.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
+            if (newSelection != null) {
+                openFileContentPage(newSelection);
+            }
+        });
+    }
+    
+    @FXML
+    private void refreshFileTable() {
+        DB db = new DB();
+        int userId = getCurrentUserId(); // Retrieve the current user ID
+        ObservableList<FileData> files = db.getFilesFromDB(userId); // Pass userId
+        fileTableView.setItems(files);
+    }
+    private int getCurrentUserId() {
+        return 1; 
+    }
+    
+    
     
     @FXML
     private void logoutBtnHandler(){

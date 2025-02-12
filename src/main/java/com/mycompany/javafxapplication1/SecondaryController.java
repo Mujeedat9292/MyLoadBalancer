@@ -58,16 +58,16 @@ public class SecondaryController {
     private  String sessionToken;
     
     @FXML
-    private TableView<FileData> fileTableView;
+    private TableView<FileOperation> fileTableView;
     
     @FXML
-    private TableColumn<FileData, Integer> idColumn;
+    private TableColumn<FileOperation, Integer> idColumn;
 
     @FXML
-    private TableColumn<FileData, String> fileNameColumn;
+    private TableColumn<FileOperation, String> fileNameColumn;
 
     @FXML
-    private TableColumn<FileData, String> creationDateColumn;
+    private TableColumn<FileOperation, String> creationDateColumn;
  
     @FXML
     private Button viewFilesButton;
@@ -104,23 +104,7 @@ public class SecondaryController {
             Logger.getLogger(SecondaryController.class.getName()).log(Level.SEVERE, null, ex);
         }
     }
-           private void openFileContentPage(FileData fileData) {
-        try {
-            FXMLLoader loader = new FXMLLoader(getClass().getResource("fileContent.fxml"));
-            Parent root = loader.load();
-
-            FileContentController controller = loader.getController();
-            controller.setFileData(fileData);
-
-            Stage stage = new Stage();
-            stage.setScene(new Scene(root));
-            stage.setTitle(fileData.getFileName());
-            stage.show();
-        } catch (IOException e) {
-            showAlert("Error", "Failed to load the file content page.");
-            e.printStackTrace();
-        }
-    }
+ 
     
     @FXML
     private void RefreshBtnHandler(ActionEvent event){
@@ -149,29 +133,7 @@ public class SecondaryController {
         }
     }
     
-    private void initializeFileTable() {
-        idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
-        fileNameColumn.setCellValueFactory(new PropertyValueFactory<>("fileName"));
-        creationDateColumn.setCellValueFactory(new PropertyValueFactory<>("creationDate"));
-
-        fileTableView.getSelectionModel().selectedItemProperty().addListener((obs, oldSelection, newSelection) -> {
-            if (newSelection != null) {
-                openFileContentPage(newSelection);
-            }
-        });
-    }
-    
-    @FXML
-    private void refreshFileTable() {
-        DB db = new DB();
-        int userId = getCurrentUserId(); // Retrieve the current user ID
-        ObservableList<FileData> files = db.getFilesFromDB(userId); // Pass userId
-        fileTableView.setItems(files);
-    }
-    private int getCurrentUserId() {
-        return 1; 
-    }
-    
+   
     
     
     @FXML

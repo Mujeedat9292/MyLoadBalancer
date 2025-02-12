@@ -62,13 +62,6 @@ public class DB {
     private int iterations = 10000;
     private int keylength = 256;
     private String saltValue;
-    private String decryptContent(String encryptedContent) {
-    byte[] decodedBytes = Base64.getDecoder().decode(encryptedContent);
-    return new String(decodedBytes, StandardCharsets.UTF_8);
-    }
-    private int getCurrentUserId() {
-    return 1; 
-    }
     
     /**
      * @brief constructor - generates the salt if it doesn't exists or load it from the file .salt
@@ -92,16 +85,7 @@ public class DB {
         }
     }
             
-    String sqlFiles = 
-                    "CREATE TABLE IF NOT EXISTS Files ("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-                + "users_Id INTEGER, "  // Refers to the user who created the file
-                + "files_Name TEXT NOT NULL, "  // Added NOT NULL
-                + "files_Content TEXT NOT NULL, "
-                + "creationDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP, "  // Added comma
-                + "FOREIGN KEY (users_Id) REFERENCES Users(id)"
-                + ");";
-    statement.executeUpdate(sqlFiles);
+    
     
     //function to generate a unique token for users session
     public String generateSessionToken() {
@@ -484,61 +468,7 @@ public void updateAccountDetails(String sessionToken, String newUsername, String
         e.printStackTrace();
     }
 }
-public void addFileToDB(int userId, String fileName, String fileContent) {
-        try {
-            String sql = "INSERT INTO Files (users_Id, files_Name, files_Content) VALUES (?, ?, ?)";
-            PreparedStatement stmt = connection.prepareStatement(sql);
-            stmt.setInt(1, userId);
-            stmt.setString(2, fileName);
-            stmt.setString(3, fileContent);
-            stmt.executeUpdate();
-            System.out.println("File successfully saved in database.");
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-    }
-
- public ObservableList<FileData> getFilesFromDB(int userId) {
-        ObservableList<FileData> fileList = FXCollections.observableArrayList();
-        String sql = "SELECT * FROM Files WHERE users_Id = ?";
-
-        try (Connection conn = DriverManager.getConnection(fileName);
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setInt(1, userId);
-            ResultSet rs = pstmt.executeQuery();
-
-            while (rs.next()) {
-                FileData file = new FileData(
-                    rs.getInt("id"),
-                    rs.getInt("users_Id"),
-                    rs.getString("files_Name"),
-                    rs.getString("files_Content"),
-                    rs.getString("creationDate")
-                );
-                fileList.add(file);
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-
-        return fileList;
-    }
  
- public boolean deleteFileFromDB(String fileName, int userId) {
-        String sql = "DELETE FROM Files WHERE files_Name = ? AND users_Id = ?";
-        try (Connection connection = DriverManager.getConnection(fileName);
-             PreparedStatement pstmt = connection.prepareStatement(sql)) {
-
-            pstmt.setString(1, fileName);
-            pstmt.setInt(2, userId);
-            int rowsDeleted = pstmt.executeUpdate();
-            return rowsDeleted > 0;
-        } catch (SQLException e) {
-            Logger.getLogger(DB.class.getName()).log(Level.SEVERE, "Error deleting file from database", e);
-            return false;
-        }
-    }
 
 //    public static void main(String[] args) throws InvalidKeySpecException {
 //        DB myObj = new DB();

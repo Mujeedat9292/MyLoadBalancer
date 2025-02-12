@@ -8,6 +8,6 @@ package com.mycompany.javafxapplication1;
  *
  * @author ntu-user
  */
-class FileContentController {
+class FileOperationController {
     
 }

@@ -19,7 +19,7 @@ public class FileOperation {
     private Timestamp docCreationDate;
     private Timestamp docModificationDate;
 
-    public FileOperation(String docId, String docUser, String docName,String docPath ,byte[] docContent, Timestamp docCreationDate, Timestamp docModificationDate) {
+    public FileOperation(String docId, String docUser, String docName, String docPath, byte[] docContent, Timestamp docCreationDate, Timestamp docModificationDate) {
         this.docId = docId;
         this.docUser = docUser;
         this.docName = docName;
@@ -40,8 +40,8 @@ public class FileOperation {
     public void setDocName(String docName) { this.docName = docName; }
     
     // added a getter and setter function
-    public String getDocPath() { return filePath; }
-    public void setFilePath(String filePath) { this.filePath = filePath; }
+    public String getDocPath() { return docPath; }
+    public void setFilePath(String filePath) { this.docPath = filePath; }
     
     // changed the datatype to byte[]
     public byte[] getDocContent() { return docContent; }
@@ -52,4 +52,24 @@ public class FileOperation {
 
     public Timestamp getDocModificationDate() { return docModificationDate; }
     public void setDocModificationDate(Timestamp docModificationDate) { this.docModificationDate = docModificationDate; }
+
+    Timestamp getCreatedDate() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    Timestamp getUpdatedDate() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    String getFileId() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    String getFileId() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    String getFileId() {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
 }

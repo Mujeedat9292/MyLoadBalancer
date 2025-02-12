@@ -37,6 +37,16 @@
         <rowConstraints>
           <RowConstraints minHeight="10.0" prefHeight="30.0" vgrow="SOMETIMES" />
         </rowConstraints>
+        <children>
+            <TableView fx:id="documentTableView" prefHeight="200">
+                <columns>
+                    <TableColumn fx:id="documentNameColumn" text="File Name" prefWidth="200"/>
+                    <TableColumn fx:id="documentOwnerColumn" text="Owner" prefWidth="150"/>
+                    <TableColumn fx:id="creationDateColumn" text="Created Date" prefWidth="150"/>
+                    <TableColumn fx:id="modificationDateColumn" text="Last Updated" prefWidth="150"/>
+                </columns>
+            </TableView>
+        </children>
          <children>
               <Button fx:id="secondaryButton" onAction="#switchToPrimary" text="Return to Login" GridPane.columnIndex="1" />
               <Button fx:id="refreshBtn" mnemonicParsing="false" onAction="#RefreshBtnHandler" text="Refresh" GridPane.columnIndex="2" />
@@ -49,4 +59,24 @@
     <padding>
         <Insets bottom="20.0" left="20.0" right="20.0" top="20.0" />
     </padding>
+</VBox>
+
+
+<!-- Create New File Section -->
+<VBox alignment="CENTER" spacing="10.0">
+    <Label text="Would you like to create a new file?" />
+    <Button fx:id="createButton" text="Create File" onAction="#createFileOperation" />
+</VBox>
+
+<VBox alignment="CENTER" spacing="5.0">
+    <Label text="Share File with User" />
+
+    <!-- Dropdowns -->
+    <HBox spacing="10" alignment="CENTER">
+        <ComboBox fx:id="userSelectionBox" promptText="Select User" />
+        <ComboBox fx:id="permissionSelectionBox" promptText="Select Permission" />
+    </HBox>
+
+    <!-- Share Button -->
+    <Button fx:id="shareDocumentBtn" text="Share File" onAction="#ShareFileToUser" />
 </VBox>

@@ -1,8 +1,13 @@
 package com.mycompany.javafxapplication1;
 
+import com.mycompany.javafxapplication1.SecondaryController.ComboBox;
+import java.io.File;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.text.SimpleDateFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -26,6 +31,8 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.TableRow;
 import javafx.stage.Stage;
 
 public class SecondaryController {
@@ -74,8 +81,32 @@ public class SecondaryController {
 
     @FXML
     private Button fileOperationsButton;
-
     
+    @FXML
+    private TableView<File> documentTableView; 
+
+@FXML
+private TableColumn<File, String> documentNameColumn;
+
+@FXML
+private TableColumn<File, String> documentOwnerColumn;
+
+@FXML
+private TableColumn<File, String> creationDateColumn;
+
+@FXML
+private TableColumn<File, String> modificationDateColumn;
+
+@FXML
+private ComboBox<String> userSelectionBox;
+
+@FXML
+private ComboBox<String> permissionSelectionBox;
+
+@FXML
+private Button shareDocumentBtn;
+    private Object filesTableView;
+    private final DB db = new DB();
     
           public void setSessionToken(String sessionToken) {
           this.sessionToken = sessionToken;
@@ -85,6 +116,110 @@ public class SecondaryController {
     return this.sessionToken;
     }
           
+          private void loadFilesTable() {
+    documentNameColumn.setCellValueFactory(new PropertyValueFactory<>("doc_name"));
+    documentOwnerColumn.setCellValueFactory(new PropertyValueFactory<>("username"));
+    
+    // making the date readable
+    creationDateColumn.setCellValueFactory(cellData -> {
+    Timestamp createdDate = cellData.getValue().getCreatedDate();
+    return new SimpleStringProperty(formatValue(createdDate));
+    });
+    
+    // making the date readable
+    modificationDateColumn.setCellValueFactory(cellData -> {
+    Timestamp updatedDate = cellData.getValue().getUpdatedDate();
+    return new SimpleStringProperty(formatValue(updatedDate));
+     });
+
+    // Fetch files for the logged-in user
+    documentTableView.setItems(db.getUserDocuments(getLoggedInUsername()));
+
+    // Make rows selectable
+    documentTableView.setRowFactory(tv -> {
+        TableRow<FileOperation> row = new TableRow<>();
+        row.setOnMouseClicked(event -> {
+            if (!row.isEmpty() && event.getClickCount() == 2) { // Double-click
+                FileOperation selectedFile = row.getItem();
+                loadFileEditor(selectedFile);
+            }
+        });
+        return row;
+    });
+}
+          
+          private String fetchLoggedInUsername() {
+    User user = DB.getAccountDetails(sessionToken);
+    return user != null ? user.getUsername() : "";
+}
+          
+          private String formatValue(Timestamp timestamp) {
+    if (timestamp == null) return "N/A";
+    SimpleDateFormat formatter = new SimpleDateFormat("MMMM d, yyyy hh:mm a", Locale.ENGLISH);
+    return formatter.format(timestamp);
+}
+          
+          private void loadFileEditor(FileOperation file) {
+    try {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("editFile.fxml"));
+        Parent root = loader.load();
+
+        // Get the controller and pass necessary data
+        FileUpdateController controller = loader.getController();
+        controller.setSessionTokenAndFile(sessionToken, file);
+
+        Stage stage = new Stage();
+        stage.setTitle("File Editor - " + file.getDocName());
+        stage.setScene(new Scene(root));
+        stage.show();
+    } catch (Exception e) {
+        e.printStackTrace();
+        showAlert("Error", "Failed to open file editor.");
+    }
+}
+          
+          private void retrieveUsers() {
+    ObservableList<String> users = db.retrieveAllUsernamesExceptCurrent(sessionToken);
+    if (users != null && !users.isEmpty()) {
+        userSelectionBox.setItems(users);
+        userSelectionBox.getSelectionModel().selectFirst(); // Auto-select first user
+    } else {
+        userSelectionBox.setDisable(true);
+        userSelectionBox.setPromptText("No Users Available");
+    }
+}
+          
+@FXML
+private void ShareFileToUser() {
+    File selectedFile = filesTableView.getSelectedItem();
+    String selectedUser = userSelectionBox.getValue();
+    String selectedPermission = permissionSelectionBox.getValue();
+
+    if (selectedFile == null || selectedUser == null || selectedPermission == null) {
+        showAlert("Warning", "Please select a file, a user, and a permission level.");
+        return;
+    }
+
+
+    boolean success = db.grantFilePermission(selectedFile.getFileId(), selectedUser, selectedFile.getUsername(), selectedPermission);
+    if (success) {
+        showAlert("Success", "File shared successfully with " + selectedUser);
+    } else {
+        showAlert("Error", "Failed to share file.");
+    }
+}
+
+@FXML
+public void initialize() {
+    // Populate the permission dropdown
+    permissionSelectionBox.setItems(FXCollections.observableArrayList("Read", "Write", "Delete", "Full Access"));
+
+    // Load users (excluding the current user)
+    retrieveUsers();
+}
+
+
+
           public void initialise(String[] credentials) {
         userTextField.setText(credentials[0]);
         DB myObj = new DB();
@@ -218,4 +353,28 @@ private void updateUserAccountBtnHandler() {
       e.printStackTrace();
   }
 }
+
+@FXML
+private void createFileOperation() {
+    // Add create new file logic here
+    try {
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("createFile.fxml"));
+        Parent root = loader.load();
+
+        FileOperationController controller = loader.getController();
+        controller.setSessionToken(sessionToken);
+
+        Stage stage = new Stage();
+        stage.setTitle("Create file");
+        stage.setScene(new Scene(root, 600, 500));
+        stage.show();
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+
+    private void showAlert(String success, String string) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
 }

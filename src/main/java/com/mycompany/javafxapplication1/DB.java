@@ -18,7 +18,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.spec.InvalidKeySpecException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
@@ -31,7 +30,28 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import net.lingala.zip4j.ZipFile;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.io.IOException;
+import java.io.IOException;
+import net.lingala.zip4j.ZipFile;
+import net.lingala.zip4j.model.ZipParameters;
+import net.lingala.zip4j.model.enums.CompressionLevel;
+import net.lingala.zip4j.model.enums.EncryptionMethod;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.UUID;
+import java.util.Base64;
+import java.nio.charset.StandardCharsets;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.security.spec.InvalidKeySpecException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 /**
  *
@@ -43,9 +63,14 @@ public class DB {
     private static final String DATABASE_USER = "<username>";
     private static final String DATABASE_PASSWORD = "<password>";
     private static final String DATABASE_URL = "jdbc:mysql://lamp-server:3306/" + DATABASE_NAME + "?useSSL=false";
+    private static final String ZIP_PASSWORD = "SuperUserZip";
     
     private static Connection establishMySQLConnection() throws SQLException {
         return DriverManager.getConnection(DATABASE_URL, DATABASE_USER, DATABASE_PASSWORD);
+    }
+
+    static User getAccountDetails(String sessionToken) {
+        throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
     }
     
     private String fileName = "jdbc:sqlite:./comp20081.db";
@@ -101,15 +126,33 @@ public class DB {
             // create a database connection
             Class.forName("org.sqlite.JDBC");
             connection = DriverManager.getConnection(fileName);
-            String sql = "CREATE TABLE IF NOT EXISTS  " + this.dataBaseTableName + "("
-                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                + "username TEXT UNIQUE NOT NULL,"
-                + "password TEXT NOT NULL,"
-                + "sessionToken TEXT)";
+            String fileTableSQL = "CREATE TABLE IF NOT EXISTS FileOperation ("
+        + "doc_id VARCHAR(36) PRIMARY KEY, "
+        + "doc_user VARCHAR(255) NOT NULL, "
+        + "doc_name TEXT NOT NULL, "
+        + "doc_path TEXT NULL, "
+        + "doc_content BLOB, "
+        + "doc_creation_date DATETIME DEFAULT CURRENT_TIMESTAMP, "
+        + "doc_modification_date DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, "
+        + "FOREIGN KEY (doc_user) REFERENCES Users(username) ON DELETE CASCADE"
+        + ")";
+            String fileAuthorisationTableSQL = "CREATE TABLE IF NOT EXISTS FileAuthorisation ("
+        + "permission_id VARCHAR(36) PRIMARY KEY, "
+        + "document_id VARCHAR(36) NOT NULL, "
+        + "username VARCHAR(255) NOT NULL, "
+        + "document_owner VARCHAR(255) NOT NULL, "
+        + "access_level VARCHAR(50) NOT NULL, "
+        + "FOREIGN KEY (document_id) REFERENCES FileOperation(doc_id) ON DELETE CASCADE, "
+        + "FOREIGN KEY (username) REFERENCES Users(username) ON DELETE CASCADE, "
+        + "FOREIGN KEY (document_owner) REFERENCES Users(username) ON DELETE CASCADE"
+        + ")";
+  
 
         try (Statement statement = connection.createStatement()) {
                 statement.setQueryTimeout(timeout);
                 statement.executeUpdate(sql);
+                statement.execute(fileTableSQL);      
+                statement.execute(fileAuthorisationTableSQL);
             }
 
             System.out.println("Users table checked/created successfully.");
@@ -154,7 +197,169 @@ public class DB {
             }
         }
     }
+public boolean grantFilePermission(String fileId, String username, String fileOwner, String permissionLevel) {
+    // Check if the user is an Admin
 
+    String sql = "INSERT INTO FileAuthorisation (permission_id, document_id, username, document_owner, access_level) VALUES (?, ?, ?, ?, ?)";
+    boolean success = false;
+
+    // Insert into MySQL
+    try (Connection mysqlConn = establishMySQLConnection();
+         PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql)) {
+        pstmtMySQL.setString(1, UUID.randomUUID().toString());
+        pstmtMySQL.setString(2, fileId);
+        pstmtMySQL.setString(3, username);
+        pstmtMySQL.setString(4, fileOwner);
+        pstmtMySQL.setString(5, permissionLevel);
+        pstmtMySQL.executeUpdate();
+        success = true;
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    // Insert into SQLite
+    try (Connection sqliteConn = establishSQLiteConnection();
+         PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+        pstmtSQLite.setString(1, UUID.randomUUID().toString());
+        pstmtSQLite.setString(2, fileId);
+        pstmtSQLite.setString(3, username);
+        pstmtSQLite.setString(4, fileOwner);
+        pstmtSQLite.setString(5, permissionLevel);
+        pstmtSQLite.executeUpdate();
+        success = true;
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    return success;
+ }
+
+public ObservableList<String> retrieveAllUsernamesExceptCurrent(String sessionToken) {
+    ObservableList<String> users = FXCollections.observableArrayList();
+    Set<String> userSet = new HashSet<>(); // Prevent duplicates
+    String sql = "SELECT username FROM Users WHERE username NOT IN (SELECT username FROM Users WHERE sessionToken = ?)";
+
+    try (Connection mysqlConn = establishMySQLConnection();
+         Connection sqliteConn = establishSQLiteConnection();
+         PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
+         PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+
+        // Check MySQL for users
+        pstmtMySQL.setString(1, sessionToken);
+        ResultSet rsMySQL = pstmtMySQL.executeQuery();
+        while (rsMySQL.next()) {
+            String username = rsMySQL.getString("username");
+            if (!userSet.contains(username)) {
+                userSet.add(username);
+                users.add(username);
+            }
+        }
+
+        // Check SQLite for users
+        pstmtSQLite.setString(1, sessionToken);
+        ResultSet rsSQLite = pstmtSQLite.executeQuery();
+        while (rsSQLite.next()) {
+            String username = rsSQLite.getString("username");
+            if (!userSet.contains(username)) {
+                userSet.add(username);
+                users.add(username);
+            }
+        }
+
+        // Debugging: Check if SQLite actually has users
+        try (Statement stmtSQLite = sqliteConn.createStatement();
+             ResultSet rsCheckSQLite = stmtSQLite.executeQuery("SELECT COUNT(*) FROM Users")) {
+            if (rsCheckSQLite.next()) {
+                int userCount = rsCheckSQLite.getInt(1);
+                System.out.println("SQLite User Count: " + userCount);
+            }
+        }
+
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    System.out.println("Final list of users (excluding current session): " + users);
+    return users;
+}
+
+public ObservableList<File> getUserDocuments(String username) {
+    ObservableList<File> files = FXCollections.observableArrayList();
+    Map<String, File> fileMap = new HashMap<>(); // Prevent duplicates
+
+    // Query to get owned files
+    String fileQuery = "SELECT doc_id, doc_user, doc_name, doc_path, doc_content, doc_creation_date, doc_modification_date FROM FileOperation WHERE username = ?";
+    
+    // Query to get shared files
+    String sharedFileQuery = "SELECT f.doc_id, f.doc_user AS document_owner, f.doc_name,f.doc_path, f.doc_content, f.doc_creation_date, f.doc_modification_date " +
+                             "FROM FileOperation f " +
+                             "INNER JOIN FileAuthorisation p ON f.doc_id = p.document_id " +
+                             "WHERE p.username = ?";
+
+    // Get owned files from MySQL
+    try (Connection mysqlConn = establishMySQLConnection();
+         PreparedStatement pstmt = mysqlConn.prepareStatement(fileQuery)) {
+        pstmt.setString(1, username);
+        ResultSet rs = pstmt.executeQuery();
+
+        while (rs.next()) {
+            String fileId = rs.getString("doc_id");
+            byte[] fileContent = rs.getBytes("doc_content"); // Read binary file content
+            String extractedContent = extractAndReadFile(fileContent); // Extract content from ZIP
+
+            File file = new File(fileId, rs.getString("username"), rs.getString("doc_name"), 
+                                 rs.getString("doc_path"), fileContent, rs.getTimestamp("doc_creation_date"), 
+                                 rs.getTimestamp("doc_modification_date"));
+            fileMap.put(fileId, file);
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    // Get shared files from MySQL
+    try (Connection mysqlConn = establishMySQLConnection();
+         PreparedStatement pstmt = mysqlConn.prepareStatement(sharedFileQuery)) {
+        pstmt.setString(1, username);
+        ResultSet rs = pstmt.executeQuery();
+
+        while (rs.next()) {
+            String fileId = rs.getString("doc_id");
+            if (!fileMap.containsKey(fileId)) {
+                byte[] fileContent = rs.getBytes("doc_content"); // Read binary file content
+                String extractedContent = extractAndReadFile(fileContent); // Extract content from ZIP
+
+                File file = new FileOperation(fileId, rs.getString("doc_user"), rs.getString("doc_name"), 
+                                     rs.getString("doc_path"), fileContent, rs.getTimestamp("doc_creation_date"), 
+                                     rs.getTimestamp("doc_modification_date"));
+                fileMap.put(fileId, file);
+            }
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+
+    files.addAll(fileMap.values()); // Convert map to list
+    System.out.println("Fetched files for user: " + username + " -> " + files.size() + " files.");
+    
+    return files;
+}
+
+private String extractAndReadFile(byte[] zipBytes) {
+  try {
+      String tempZipPath = "temp.zip";
+      Files.write(Paths.get(tempZipPath), zipBytes); // Write ZIP content to a temp file
+
+      ZipFile zipFile = new ZipFile(tempZipPath, ZIP_PASSWORD.toCharArray());
+      String outputPath = "temp_extract/";
+      zipFile.extractAll(outputPath);
+
+      java.io.File extractedFile = new java.io.File(outputPath + zipFile.getFileHeaders().get(0).getFileName());
+      return new String(Files.readAllBytes(extractedFile.toPath()));
+  } catch (Exception e) {
+      e.printStackTrace();
+      return "Error reading file.";
+  }
+}
    
     /**
      * @param user
@@ -380,9 +585,6 @@ public User AccountDetails(String sessionToken) {
     return user;
 }
 
-
-
-
 // function to search the database if the same username exists or not
 public boolean doesUsernameExists(String newUsername, String sessionToken) {
     String sql = "SELECT COUNT(*) FROM Users WHERE username = ? AND sessionToken <> ?";
@@ -417,10 +619,6 @@ public boolean doesUsernameExists(String newUsername, String sessionToken) {
 
     return false;
 }
-
-
-
-
 
 // function to update the acount
 public void updateAccountDetails(String sessionToken, String newUsername, String newPassword) throws InvalidKeySpecException {
@@ -466,9 +664,189 @@ public void updateAccountDetails(String sessionToken, String newUsername, String
         }
     } catch (SQLException e) {
         e.printStackTrace();
+    }    
+   
+public void addDocumentDataToDB(FileOperation file) {
+    // Updated SQL query to match the new column names and table name
+    String sql = "INSERT INTO FileOperation (doc_id, doc_user, doc_name, doc_path ,doc_content, doc_creation_date, doc_modification_date) "
+               + "VALUES (?, ?, ?, ?, ?, ?)";
+
+    try (Connection mysqlConn = establishMySQLConnection(); Connection sqliteConn = establishSQLiteConnection()) {
+        try (PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql); PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {            String docId = UUID.randomUUID().toString(); // Generate a unique document ID
+            
+            // converting to byte
+            String convertFileContent = new String(file.getDocContent(), StandardCharsets.UTF_8);
+
+       
+            // Set values for MySQL
+            pstmtMySQL.setString(1, docId);
+            pstmtMySQL.setString(2, file.getDocUser());
+            pstmtMySQL.setString(3, file.getDocName());
+            pstmtMySQL.setString(4, file.getDocPath());
+            pstmtMySQL.setBytes(5, file.getDocContent());
+            pstmtMySQL.setTimestamp(6, file.getDocCreationDate());
+            pstmtMySQL.setTimestamp(7, file.getDocModificationDate());
+            pstmtMySQL.executeUpdate();
+
+            // Set values for SQLite
+            pstmtSQLite.setString(1, docId);
+            pstmtSQLite.setString(2, file.getDocUser());
+            pstmtSQLite.setString(3, file.getDocName());
+            pstmtMySQL.setString(4, file.getDocPath());
+            pstmtSQLite.setBytes(5, file.getDocContent()); 
+            pstmtSQLite.setTimestamp(6, file.getDocCreationDate());
+            pstmtSQLite.setTimestamp(7, file.getDocModificationDate());
+            pstmtSQLite.executeUpdate();
+        }
+        System.out.println("Document added successfully in both databases with encrypted content.");
+    } catch (SQLException e) {
+        e.printStackTrace();
     }
 }
- 
+
+public String fetchUserFilePermission(String fileId, String username) {
+    String sql = "SELECT access_level FROM FileAuthorisation WHERE document_id = ? AND username = ?";
+    
+    try (Connection mysqlConn = establishMySQLConnection();
+         Connection sqliteConn = establishSQLiteConnection();
+         PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
+         PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+        
+        pstmtMySQL.setString(1, fileId);
+        pstmtMySQL.setString(2, username);
+        ResultSet rsMySQL = pstmtMySQL.executeQuery();
+        if (rsMySQL.next()) {
+            return rsMySQL.getString("access_level");
+        }
+        
+        pstmtSQLite.setString(1, fileId);
+        pstmtSQLite.setString(2, username);
+        ResultSet rsSQLite = pstmtSQLite.executeQuery();
+        if (rsSQLite.next()) {
+            return rsSQLite.getString("access_level");
+        }
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+    return "Read";
+}
+
+public void editFile(String fileId, String newFileName, String newFileContent) throws IOException {
+    java.io.File directory = new java.io.File("files/");
+        if (!directory.exists()) {
+            directory.mkdirs();
+        }
+
+        // Create a temporary file with new content
+        java.io.File tempFile = new java.io.File("files/" + newFileName + ".txt");
+        FileWriter writer = new FileWriter(tempFile);
+        writer.write(newFileContent);
+        writer.close();
+
+        // Define ZIP parameters
+        ZipParameters zipParameters = new ZipParameters();
+        zipParameters.setCompressionLevel(CompressionLevel.NORMAL);
+        zipParameters.setEncryptFiles(true);
+        zipParameters.setEncryptionMethod(EncryptionMethod.AES);
+
+        // Create new ZIP file with encryption
+        String zipFilePath = "files/" + newFileName + ".zip";
+        ZipFile zipFile = new ZipFile(zipFilePath, ZIP_PASSWORD.toCharArray());
+        zipFile.addFile(tempFile, zipParameters);
+
+        // Delete the temporary text file after zipping
+        tempFile.delete();
+
+        // Read the ZIP file content into a byte array
+        byte[] zipContent = Files.readAllBytes(Paths.get(zipFilePath));
+
+        // Update database with new file name and new encrypted ZIP content
+        String sql = "UPDATE FileOperation SET doc_name = ?, doc_path = ?, doc_content = ?, doc_modification_date = CURRENT_TIMESTAMP WHERE doc_id = ?";
+        
+        // Compress and Encrypt the new content
+        byte[] compressedContent = compressAndEncryptFile(newFileContent, newFileName);
+
+    try (Connection mysqlConn = establishMySQLConnection();
+         Connection sqliteConn = establishSQLiteConnection();
+         PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
+         PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+        
+        pstmtMySQL.setString(1, newFileName);
+        String encryptedContent = null;
+        pstmtMySQL.setString(2, encryptedContent);
+        pstmtMySQL.setString(3, fileId);
+        pstmtMySQL.executeUpdate();
+        
+        pstmtSQLite.setString(1, newFileName);
+        pstmtSQLite.setString(2, encryptedContent);
+        pstmtSQLite.setString(3, fileId);
+        pstmtSQLite.executeUpdate();
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+}
+
+private byte[] compressAndEncryptFile(String content, String fileName) {
+        try {
+            // ✅ Ensure directory exists before writing the file
+            java.io.File tempDir = new java.io.File("temp/");
+            if (!tempDir.exists()) {
+                tempDir.mkdirs();
+            }
+
+            // ✅ Save content to a temporary text file
+            String tempFilePath = "temp/" + fileName + ".txt";
+            java.io.File tempFile = new java.io.File(tempFilePath);
+            FileWriter writer = new FileWriter(tempFile);
+            writer.write(content);
+            writer.close();
+
+            // ✅ Ensure file exists before adding it to ZIP
+            if (!tempFile.exists()) {
+                throw new IOException("Temp file does not exist: " + tempFilePath);
+            }
+
+            // ✅ Create ZIP file
+            String zipFilePath = "temp/" + fileName + ".zip";
+            ZipFile zipFile = new ZipFile(zipFilePath, ZIP_PASSWORD.toCharArray());
+
+            ZipParameters zipParameters = new ZipParameters();
+            zipParameters.setCompressionLevel(CompressionLevel.NORMAL);
+            zipParameters.setEncryptFiles(true);
+            zipParameters.setEncryptionMethod(EncryptionMethod.AES);
+
+            // ✅ Add file to ZIP
+            zipFile.addFile(tempFile, zipParameters);
+
+            // ✅ Convert ZIP to byte array
+            return Files.readAllBytes(Paths.get(zipFilePath));
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
+    }
+
+public void removeFile(String fileId) {
+    String sql = "DELETE FROM FileOperation WHERE doc_id = ?";
+    
+    try (Connection mysqlConn = establishMySQLConnection();
+         Connection sqliteConn = establishSQLiteConnection();
+         PreparedStatement pstmtMySQL = mysqlConn.prepareStatement(sql);
+         PreparedStatement pstmtSQLite = sqliteConn.prepareStatement(sql)) {
+        
+        pstmtMySQL.setString(1, fileId);
+        pstmtMySQL.executeUpdate();
+        
+        pstmtSQLite.setString(1, fileId);
+        pstmtSQLite.executeUpdate();
+    } catch (SQLException e) {
+        e.printStackTrace();
+    }
+}
+
+}
+
 
 //    public static void main(String[] args) throws InvalidKeySpecException {
 //        DB myObj = new DB();
@@ -498,4 +876,4 @@ public void updateAccountDetails(String sessionToken, String newUsername, String
 //            }
 //        }
 //    }
-}
+

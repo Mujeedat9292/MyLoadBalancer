@@ -31,7 +31,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.TableRow;
 import javafx.stage.Stage;
 
@@ -375,6 +374,12 @@ private void createFileOperation() {
 
     private void showAlert(String success, String string) {
         throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+    }
+
+    static class ComboBox {
+
+        public ComboBox() {
+        }
     }
 
 }

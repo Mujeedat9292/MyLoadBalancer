@@ -21,7 +21,6 @@ import net.lingala.zip4j.model.enums.EncryptionMethod;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
-import com.mycompany.javafxapplication1.User;
 
 /**
  *
@@ -64,7 +63,7 @@ public class FileOperationController {
             // Create a temporary file to store the content
             java.io.File tempFile = new java.io.File("files/" + docName + ".txt");
             FileWriter writer = new FileWriter(tempFile);
-            writer.write(docContent);
+            writer.write(documentContent);
             writer.close();
 
             // Define ZIP parameters

@@ -87,6 +87,7 @@ public class DB {
     private int iterations = 10000;
     private int keylength = 256;
     private String saltValue;
+    private String sql;
     
     /**
      * @brief constructor - generates the salt if it doesn't exists or load it from the file .salt
@@ -126,6 +127,13 @@ public class DB {
             // create a database connection
             Class.forName("org.sqlite.JDBC");
             connection = DriverManager.getConnection(fileName);
+            
+            String sql = "CREATE TABLE IF NOT EXIST " + this.dataBaseTableName + "("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"  
+                + "username TEXT UNIQUE NOT NULL,"
+                + "password TEXT NOT NULL,"
+                + "sessionToken TEXT)";
+                    
             String fileTableSQL = "CREATE TABLE IF NOT EXISTS FileOperation ("
         + "doc_id VARCHAR(36) PRIMARY KEY, "
         + "doc_user VARCHAR(255) NOT NULL, "
@@ -307,7 +315,7 @@ public ObservableList<File> getUserDocuments(String username) {
             byte[] fileContent = rs.getBytes("doc_content"); // Read binary file content
             String extractedContent = extractAndReadFile(fileContent); // Extract content from ZIP
 
-            File file = new File(fileId, rs.getString("username"), rs.getString("doc_name"), 
+            FileOperation file = new FileOperation(fileId, rs.getString("username"), rs.getString("doc_name"), 
                                  rs.getString("doc_path"), fileContent, rs.getTimestamp("doc_creation_date"), 
                                  rs.getTimestamp("doc_modification_date"));
             fileMap.put(fileId, file);
@@ -328,7 +336,7 @@ public ObservableList<File> getUserDocuments(String username) {
                 byte[] fileContent = rs.getBytes("doc_content"); // Read binary file content
                 String extractedContent = extractAndReadFile(fileContent); // Extract content from ZIP
 
-                File file = new FileOperation(fileId, rs.getString("doc_user"), rs.getString("doc_name"), 
+                FileOperation file = new FileOperation(fileId, rs.getString("doc_user"), rs.getString("doc_name"), 
                                      rs.getString("doc_path"), fileContent, rs.getTimestamp("doc_creation_date"), 
                                      rs.getTimestamp("doc_modification_date"));
                 fileMap.put(fileId, file);
@@ -664,7 +672,8 @@ public void updateAccountDetails(String sessionToken, String newUsername, String
         }
     } catch (SQLException e) {
         e.printStackTrace();
-    }    
+    } 
+}
    
 public void addDocumentDataToDB(FileOperation file) {
     // Updated SQL query to match the new column names and table name

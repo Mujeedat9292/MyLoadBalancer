@@ -44,8 +44,8 @@ public class FileUpdateController {
     public void setSessionTokenAndFile(String sessionToken, File file) {
         this.sessionToken = sessionToken;
         this.file = file;
-        fileNameInput.setText(file.getFileName());
-        fileContentInput.setText(extractAndReadFile(file.getDocContent()));
+        fileNameInput.setText(file.getdocName());
+        fileContentInput.setText(extractAndReadFile(file.getdocContent()));
         
         checkUserPermission();
     }
@@ -156,6 +156,16 @@ public class FileUpdateController {
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+
+    private static class ZIP_PASSWORD {
+
+        private static char[] toCharArray() {
+            throw new UnsupportedOperationException("Not supported yet."); // Generated from nbfs://nbhost/SystemFileSystem/Templates/Classes/Code/GeneratedMethodBody
+        }
+
+        public ZIP_PASSWORD() {
+        }
     }
 
 }

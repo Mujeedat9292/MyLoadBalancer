@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import java.lang.*?>
+<?import java.util.*?>
+<?import javafx.scene.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox alignment="CENTER" spacing="10.0" style="-fx-padding: 20;" xmlns="http://javafx.com/javafx/8" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.mycompany.javafxapplication1.UpdateUserAccountController" >
+    <Label text="Update User Details" />
+
+    <TextField fx:id="usernameField" promptText="Username" />
+    <PasswordField fx:id="passwordField" promptText="New Password (Leave blank to keep current)" />
+
+    <HBox spacing="10" styleClass="button-container" alignment="CENTER">
+        <Button fx:id="updateButton" text="Update" onAction="#updateUserAccount" />
+        <Button fx:id="cancelButton" text="Cancel" onAction="#cancelUpdate" />
+    </HBox>
+</VBox>

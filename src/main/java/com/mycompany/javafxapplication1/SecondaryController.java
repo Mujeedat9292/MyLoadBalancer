@@ -91,7 +91,7 @@ private TableColumn<File, String> documentNameColumn;
 private TableColumn<File, String> documentOwnerColumn;
 
 @FXML
-private TableColumn<File, String> creationDateColumn;
+private TableColumn<File, String> CreationDateColumn;
 
 @FXML
 private TableColumn<File, String> modificationDateColumn;
@@ -120,7 +120,7 @@ private Button shareDocumentBtn;
     documentOwnerColumn.setCellValueFactory(new PropertyValueFactory<>("username"));
     
     // making the date readable
-    creationDateColumn.setCellValueFactory(cellData -> {
+    CreationDateColumn.setCellValueFactory(cellData -> {
     Timestamp createdDate = cellData.getValue().getCreatedDate();
     return new SimpleStringProperty(formatValue(createdDate));
     });
